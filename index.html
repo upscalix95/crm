@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --bg:#f6f7fb; --panel:#fff; --line:#e3e6ee; --text:#1f2430; --muted:#6b7280; --accent:#2563eb; --danger:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:10px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  input, select, textarea, button { font:inherit; }
+  input, select, textarea { border:1px solid var(--line); border-radius:6px; padding:6px 8px; background:#fff; color:var(--text); }
+  button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:var(--danger); }
+  button:disabled { opacity:.5; cursor:default; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; }
+  .seg button.on { background:#eef2ff; color:var(--accent); font-weight:600; }
+  .spacer { flex:1; }
+  .muted { color:var(--muted); }
+  #summary { display:flex; gap:8px; padding:10px 16px; flex-wrap:wrap; }
+  .pill { background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:12px; }
+  #board { display:flex; gap:12px; padding:0 16px 16px; overflow-x:auto; align-items:flex-start; min-height:70vh; }
+  .col { flex:0 0 270px; background:#eef0f5; border-radius:10px; display:flex; flex-direction:column; max-height:calc(100vh - 130px); }
+  .col.over { outline:2px dashed var(--accent); }
+  .colhead { padding:10px 12px; border-top:4px solid; border-radius:10px 10px 0 0; font-weight:600; display:flex; justify-content:space-between; }
+  .colhead small { font-weight:400; color:var(--muted); }
+  .cards { padding:0 8px 8px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; min-height:40px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:9px 10px; cursor:pointer; }
+  .card:hover { border-color:#c7cdda; }
+  .card .co { font-weight:600; }
+  .card .sub { color:var(--muted); font-size:12px; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+  .chip { font-size:11px; background:#f1f5f9; border-radius:4px; padding:1px 6px; }
+  .chip.due { background:#fef3c7; }
+  .chip.overdue { background:#fee2e2; color:#991b1b; }
+  .chip.prop { background:#e0e7ff; color:#3730a3; }
+  .owner { float:right; width:22px; height:22px; border-radius:50%; background:#dbeafe; color:#1e40af; font-size:10px; display:flex; align-items:center; justify-content:center; font-weight:700; }
+  #table { padding:4px 16px 24px; overflow:auto; }
+  .grp { margin-bottom:28px; }
+  .ghead { display:flex; align-items:center; gap:8px; margin:0 0 6px; font-weight:700; font-size:16px; cursor:pointer; user-select:none; }
+  .ghead .car { display:inline-block; transition:transform .15s; font-size:12px; }
+  .grp.closed .ghead .car { transform:rotate(-90deg); }
+  .grp.closed table, .grp.closed .gfoot { display:none; }
+  .ghead small { font-weight:400; color:var(--muted); font-size:12px; }
+  table.mt { border-collapse:separate; border-spacing:0; background:var(--panel); table-layout:fixed; width:max-content; }
+  .mt th, .mt td { border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:0; height:38px; white-space:nowrap; text-align:center; font-size:13px; }
+  .mt th { font-weight:500; color:var(--muted); font-size:12px; padding:0 10px; background:var(--panel); cursor:pointer; border-top:1px solid var(--line); }
+  .mt th:first-child, .mt td:first-child { position:sticky; left:0; z-index:1; text-align:left; border-left:6px solid var(--gc); background:var(--panel); }
+  .mt th:first-child { border-top-left-radius:6px; }
+  .mt tbody tr:hover td { background:#f5f7fb; }
+  .mt td .cv { display:flex; align-items:center; justify-content:center; height:37px; padding:0 10px; overflow:hidden; white-space:nowrap; cursor:text; }
+  .mt th { overflow:hidden; text-overflow:ellipsis; }
+  .mt td.item .cv { justify-content:space-between; gap:8px; cursor:default; }
+  .item .nm { overflow:hidden; text-overflow:ellipsis; cursor:text; flex:1; }
+  .item .open { visibility:hidden; font-size:11px; border:1px solid var(--line); border-radius:4px; padding:1px 6px; color:var(--muted); cursor:pointer; background:#fff; }
+  .mt tr:hover .item .open { visibility:visible; }
+  .mt td.lab { color:#fff; font-weight:500; }
+  .mt td.lab .cv { cursor:pointer; }
+  .mt td.lab.empty { background:#c4c4c4; }
+  .av { width:26px; height:26px; border-radius:50%; background:#579bfc; color:#fff; font-size:11px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+  .av.none { background:#e6e9ef; color:#9aa0ad; }
+  .date.overdue { color:#d83a52; font-weight:600; }
+  .date.overdue::before { content:'! '; }
+  .mt td input, .mt td select { width:100%; height:37px; border:2px solid var(--accent); border-radius:0; padding:0 8px; font-size:13px; }
+  .mt tr.add td { color:var(--muted); }
+  .mt tr.add input { border:0; height:37px; width:100%; padding:0 10px; background:transparent; }
+  .mt tr.add input:focus { outline:2px solid var(--accent); }
+  .mt tr.sum td { border-bottom:0; border-right:0; height:34px; background:transparent !important; }
+  .mt tr.sum td:first-child { border-left-color:transparent; }
+  .mt tr.sum td.s { border:1px solid var(--line); border-top:0; font-size:12px; color:var(--text); }
+  .bat { display:flex; height:22px; margin:0 8px; border-radius:2px; overflow:hidden; }
+  .bat span { display:block; height:100%; }
+  .pick { position:fixed; z-index:40; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.15); padding:8px; display:flex; flex-direction:column; gap:5px; min-width:180px; max-height:60vh; overflow:auto; }
+  .pick button { color:#fff; border:0; font-weight:500; padding:7px 10px; border-radius:4px; text-align:center; }
+  .pick button.clear { background:#fff; color:var(--muted); border:1px dashed var(--line); }
+  .pick .pu { display:flex; align-items:center; gap:8px; background:#fff; color:var(--text); text-align:left; }
+  .pick .pu:hover { background:#f1f5f9; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+  #drawer { position:fixed; top:0; right:0; width:min(560px, 100vw); height:100vh; background:var(--panel); border-left:1px solid var(--line); box-shadow:-8px 0 24px rgba(0,0,0,.08); transform:translateX(100%); transition:transform .2s; z-index:20; display:flex; flex-direction:column; }
+  #drawer.open { transform:none; }
+  .dhead { padding:14px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
+  .dbody { padding:14px 16px; overflow-y:auto; flex:1; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); }
+  .grid label.wide { grid-column:1 / -1; }
+  .grid input, .grid select, .grid textarea { color:var(--text); font-size:14px; }
+  h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:20px 0 8px; }
+  .journey { display:flex; height:26px; border-radius:6px; overflow:hidden; border:1px solid var(--line); }
+  .journey div { color:#fff; font-size:11px; display:flex; align-items:center; justify-content:center; overflow:hidden; white-space:nowrap; padding:0 4px; min-width:24px; }
+  .jlist { font-size:12px; color:var(--muted); margin-top:6px; }
+  .tl { list-style:none; padding:0; margin:0; }
+  .tl li { border-left:2px solid var(--line); padding:0 0 12px 12px; position:relative; }
+  .tl li::before { content:''; position:absolute; left:-6px; top:3px; width:10px; height:10px; border-radius:50%; background:#cbd5e1; }
+  .tl li.stage::before { background:var(--accent); }
+  .tl li.prop::before { background:#6366f1; }
+  .tl .meta { font-size:11px; color:var(--muted); }
+  .logbox { display:flex; gap:6px; margin-bottom:12px; }
+  .logbox textarea { flex:1; min-height:38px; }
+  #overlay { position:fixed; inset:0; background:rgba(15,23,42,.35); display:none; z-index:30; align-items:center; justify-content:center; }
+  #overlay.open { display:flex; }
+  .modal { background:var(--panel); border-radius:12px; width:min(860px, 96vw); max-height:90vh; display:flex; flex-direction:column; }
+  .modal .mbody { padding:16px; overflow:auto; }
+  .tabs { display:flex; gap:4px; padding:12px 16px 0; border-bottom:1px solid var(--line); }
+  .tabs button { border:0; border-bottom:2px solid transparent; border-radius:0; }
+  .tabs button.on { border-bottom-color:var(--accent); color:var(--accent); font-weight:600; }
+  .srow { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+  .srow input[type=color] { width:36px; padding:1px; height:32px; }
+  #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#111827; color:#fff; padding:8px 14px; border-radius:8px; display:none; z-index:50; max-width:90vw; }
+  #toast.err { background:var(--danger); }
+  #loading { padding:40px; text-align:center; color:var(--muted); }
+  #login { display:none; max-width:380px; margin:12vh auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:24px; }
+  #login h2 { margin:0 0 6px; font-size:18px; }
+  #login input { width:100%; margin:12px 0; }
+  .tokenbox { background:#f1f5f9; padding:10px; border-radius:6px; font-family:monospace; word-break:break-all; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>UPX CRM</h1>
+  <div class="seg"><button id="vBoard" class="on">Board</button><button id="vTable">Table</button></div>
+  <input id="q" placeholder="Search company, contact, email..." style="width:240px">
+  <select id="fOwner"><option value="">All owners</option></select>
+  <select id="fDue"><option value="">Any follow-up</option><option value="overdue">Overdue</option><option value="week">Due in 7 days</option></select>
+  <span class="spacer"></span>
+  <span id="me" class="muted"></span>
+  <button id="btnRefresh" title="Reload data">Refresh</button>
+  <button id="btnLogout" title="Forget the access key on this browser">Sign out</button>
+  <button id="btnSettings" style="display:none">Settings</button>
+  <button id="btnNew" class="primary">+ New lead</button>
+</header>
+<div id="summary"></div>
+<div id="loading">Loading CRM...</div>
+<div id="login"><h2>UPX CRM</h2><div class="muted">Enter your personal access key. It is the same key your agent uses. Ask the admin if you do not have one.</div><input id="keyInput" type="password" placeholder="upx_..." autocomplete="off"><button class="primary" id="keyBtn" style="width:100%">Open CRM</button><div id="keyErr" style="color:var(--danger);margin-top:8px"></div></div>
+<div id="board" style="display:none"></div>
+<div id="table" style="display:none"></div>
+
+<aside id="drawer">
+  <div class="dhead">
+    <strong id="dTitle" style="flex:1">Lead</strong>
+    <button id="dArchive" class="danger">Archive</button>
+    <button id="dSave" class="primary">Save</button>
+    <button id="dClose">Close</button>
+  </div>
+  <div class="dbody" id="dBody"></div>
+</aside>
+
+<div id="overlay"><div class="modal">
+  <div class="tabs"><button data-t="stages" class="on">Stages</button><button data-t="fields">Fields</button><button data-t="users">Users &amp; keys</button><span class="spacer"></span><button id="mClose">Close</button></div>
+  <div class="mbody" id="mBody"></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+var KEY_STORE = 'upx-crm-key';
+var S = { key: (function () { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } })(), stages:[], fields:[], users:[], leads:[], proposals:{}, me:null, view:'board', sort:{key:'updated_at', dir:-1}, current:null, activityTypes:[] };
+var $ = function (id) { return document.getElementById(id); };
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(msg, err) { var t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, err ? 6000 : 2500); }
+var HUB_API = 'https://script.google.com/macros/s/AKfycbykcEmA-_jHZ-YuW8ICTPsvqRETJOrqywaoWtgzW06z5PjJ7_jdd0u4gNfSEE7eldttkQ/exec';
+var IN_APPS_SCRIPT = typeof google !== 'undefined' && google.script && google.script.run;
+function fail(msg) {
+  if (msg.indexOf('ACCESS_KEY') >= 0 || msg.indexOf('Unknown or inactive token') >= 0) showLogin(msg.replace(/^.*ACCESS_KEY:\s*/, ''));
+  else toast(msg, true);
+  var e = new Error(msg); return e;
+}
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (!IN_APPS_SCRIPT) {
+    // Standalone page: plain fetch without Google cookies, so several signed-in Google accounts do not matter.
+    return fetch(HUB_API, { method: 'POST', body: JSON.stringify({ token: S.key, action: 'board', fn: fn, args: args }) })
+      .then(function (r) { return r.json(); })
+      .catch(function () { throw fail('Cannot reach the hub. Check your connection and try again.'); })
+      .then(function (j) { if (!j.ok) throw fail(j.error || 'Error'); return j.data; });
+  }
+  return new Promise(function (res, rej) {
+    var r = google.script.run.withSuccessHandler(res).withFailureHandler(function (e) {
+      var msg = e.message || String(e);
+      if (msg.indexOf('ACCESS_KEY') >= 0) { showLogin(msg.replace(/^.*ACCESS_KEY:\s*/, '')); } else { toast(msg, true); }
+      rej(e);
+    });
+    r[fn].apply(r, [S.key].concat(args));
+  });
+}
+function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function addDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+function userName(email) { var u = S.users.filter(function (x) { return x.email === email; })[0]; return u ? u.name : (email || ''); }
+function initials(email) { var n = userName(email) || '?'; return n.split(/[\s@.]+/).filter(String).slice(0, 2).map(function (p) { return p[0].toUpperCase(); }).join(''); }
+function stageColor(name) { var s = S.stages.filter(function (x) { return x.name === name; })[0]; return s ? s.color : '#94a3b8'; }
+function fieldDefs() { return S.fields.filter(function (f) { return f.active !== false; }); }
+function fmtTs(ts) { return ts ? ts.replace('T', ' ').slice(0, 16) : ''; }
+
+function showLogin(msg) {
+  $('loading').style.display = 'none'; $('board').style.display = 'none'; $('table').style.display = 'none'; $('summary').innerHTML = '';
+  document.querySelector('header').style.display = 'none';
+  $('login').style.display = 'block'; $('keyErr').textContent = S.key ? 'That key did not work. ' + (msg || '') : '';
+  $('keyInput').focus();
+}
+function submitKey() {
+  var k = $('keyInput').value.trim(); if (!k) return;
+  S.key = k; try { localStorage.setItem(KEY_STORE, k); } catch (e) {}
+  $('login').style.display = 'none'; document.querySelector('header').style.display = ''; $('loading').style.display = 'block'; $('loading').textContent = 'Loading CRM...';
+  load();
+}
+function load() {
+  return call('boardBootstrap').then(function (d) {
+    S.stages = d.stages; S.fields = d.fields; S.users = d.users; S.leads = d.leads; S.proposals = d.proposals || {}; S.me = d.me; S.activityTypes = d.activityTypes;
+    $('me').textContent = d.me.name + (d.me.role === 'admin' ? ' (admin)' : '');
+    $('btnSettings').style.display = d.me.role === 'admin' ? '' : 'none';
+    var fo = $('fOwner'), keep = fo.value;
+    fo.innerHTML = '<option value="">All owners</option>' + S.users.map(function (u) { return '<option value="' + esc(u.email) + '">' + esc(u.name) + '</option>'; }).join('');
+    fo.value = keep;
+    $('loading').style.display = 'none';
+    render();
+  }).catch(function (e) { var m = e.message || String(e); if (m.indexOf('ACCESS_KEY') < 0) $('loading').textContent = m; });
+}
+
+function filtered() {
+  var q = $('q').value.trim().toLowerCase(), owner = $('fOwner').value, due = $('fDue').value, t = today(), wk = addDays(7);
+  return S.leads.filter(function (l) {
+    if (owner && l.owner !== owner) return false;
+    if (due === 'overdue' && !(l.next_action_date && l.next_action_date < t)) return false;
+    if (due === 'week' && !(l.next_action_date && l.next_action_date <= wk)) return false;
+    if (q && JSON.stringify(l).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+}
+
+function render() {
+  var list = filtered();
+  $('summary').innerHTML = S.stages.map(function (s) {
+    var n = list.filter(function (l) { return l.stage === s.name; }).length;
+    return '<span class="pill"><span class="dot" style="background:' + esc(s.color) + '"></span>' + esc(s.name) + ' <b>' + n + '</b></span>';
+  }).join('') + '<span class="pill">Total <b>' + list.length + '</b></span>';
+  $('board').style.display = S.view === 'board' ? 'flex' : 'none';
+  $('table').style.display = S.view === 'table' ? 'block' : 'none';
+  if (S.view === 'board') renderBoard(list); else renderTable(list);
+}
+
+function cardHtml(l) {
+  var t = today(), chips = [];
+  if (l.next_action_date) chips.push('<span class="chip ' + (l.next_action_date < t ? 'overdue' : (l.next_action_date <= addDays(3) ? 'due' : '')) + '">' + esc(l.next_action_date) + (l.next_action ? ' · ' + esc(l.next_action) : '') + '</span>');
+  fieldDefs().filter(function (f) { return f.on_card && l[f.key]; }).forEach(function (f) { chips.push('<span class="chip">' + esc(l[f.key]) + '</span>'); });
+  if (l.value) chips.push('<span class="chip">AUD ' + esc(l.value) + '</span>');
+  var p = S.proposals[l.id];
+  if (p) chips.push('<span class="chip prop" title="' + esc(p.text) + '">Agent suggests: ' + esc(p.to) + '</span>');
+  return '<div class="card" draggable="true" data-id="' + esc(l.id) + '">' +
+    '<span class="owner" title="' + esc(userName(l.owner)) + '">' + esc(initials(l.owner)) + '</span>' +
+    '<div class="co">' + esc(l.company || l.contact_name) + '</div>' +
+    '<div class="sub">' + esc([l.contact_name, l.contact_title].filter(String).join(' · ')) + '</div>' +
+    (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') + '</div>';
+}
+
+function renderBoard(list) {
+  var b = $('board');
+  b.innerHTML = S.stages.map(function (s) {
+    var items = list.filter(function (l) { return l.stage === s.name; });
+    var sum = items.reduce(function (a, l) { return a + (Number(l.value) || 0); }, 0);
+    return '<div class="col" data-stage="' + esc(s.name) + '"><div class="colhead" style="border-color:' + esc(s.color) + '"><span>' + esc(s.name) + ' <small>' + items.length + '</small></span><small>' + (sum ? 'AUD ' + sum.toLocaleString() : '') + '</small></div>' +
+      '<div class="cards">' + items.map(cardHtml).join('') + '</div></div>';
+  }).join('');
+  b.querySelectorAll('.card').forEach(function (c) {
+    c.addEventListener('click', function () { openLead(c.dataset.id); });
+    c.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', c.dataset.id); });
+  });
+  b.querySelectorAll('.col').forEach(function (col) {
+    col.addEventListener('dragover', function (e) { e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', function () { col.classList.remove('over'); });
+    col.addEventListener('drop', function (e) {
+      e.preventDefault(); col.classList.remove('over');
+      var id = e.dataTransfer.getData('text/plain'), stage = col.dataset.stage;
+      var lead = S.leads.filter(function (l) { return l.id === id; })[0];
+      if (!lead || lead.stage === stage) return;
+      var prev = lead.stage; lead.stage = stage; delete S.proposals[id]; render();
+      call('boardMoveLead', id, stage).then(function (l) { Object.assign(lead, l); toast('Moved to ' + stage); })
+        .catch(function () { lead.stage = prev; render(); });
+    });
+  });
+}
+
+var PALETTE = ['#00c875','#fdab3d','#e2445c','#579bfc','#a25ddc','#ff642e','#037f4c','#9cd326','#ff158a','#0086c0','#784bd1','#bb3354','#175a63','#cab641','#7f5347'];
+function labColor(f, v) {
+  if (!v) return '';
+  var i = (f.options || []).indexOf(v);
+  if (i < 0) { i = 0; for (var c = 0; c < v.length; c++) i = (i * 31 + v.charCodeAt(c)) >>> 0; }
+  return PALETTE[i % PALETTE.length];
+}
+function fdef(key) { return S.fields.filter(function (f) { return f.key === key; })[0] || { key:key, label:key, type:'text' }; }
+function tableCols() {
+  var keys = ['owner','stage','next_action_date','next_action'];
+  fieldDefs().filter(function (f) { return f.custom; }).forEach(function (f) { keys.push(f.key); });
+  keys = keys.concat(['value','contact_name','email','updated_at']);
+  return keys.map(fdef);
+}
+function closedGroups() { try { return JSON.parse(localStorage.getItem('upx-crm-closed') || '{}'); } catch (e) { return {}; } }
+function cellHtml(f, l) {
+  var v = l[f.key] == null ? '' : String(l[f.key]);
+  if (f.key === 'stage') return '<td class="lab" data-k="stage" style="background:' + esc(stageColor(v)) + '"><div class="cv">' + esc(v) + '</div></td>';
+  if (f.type === 'dropdown') return '<td class="lab' + (v ? '' : ' empty') + '" data-k="' + esc(f.key) + '"' + (v ? ' style="background:' + esc(labColor(f, v)) + '"' : '') + '><div class="cv">' + esc(v) + '</div></td>';
+  if (f.type === 'person') return '<td data-k="' + esc(f.key) + '"><div class="cv" style="cursor:pointer" title="' + esc(userName(v)) + '">' + (v ? '<span class="av">' + esc(initials(v)) + '</span>' : '<span class="av none">+</span>') + '</div></td>';
+  if (f.key === 'updated_at') return '<td><div class="cv muted" style="cursor:default">' + esc(fmtTs(v)) + '</div></td>';
+  if (f.type === 'date') return '<td data-k="' + esc(f.key) + '"><div class="cv date' + (v && v < today() ? ' overdue' : '') + '">' + esc(v) + '</div></td>';
+  if (f.type === 'number') return '<td data-k="' + esc(f.key) + '"><div class="cv">' + (v ? Number(v).toLocaleString() : '') + '</div></td>';
+  return '<td data-k="' + esc(f.key) + '"><div class="cv" title="' + esc(v) + '">' + esc(v) + '</div></td>';
+}
+function battery(items, key) {
+  var counts = {}, order = [];
+  items.forEach(function (l) { var v = l[key] || ''; if (!(v in counts)) { counts[v] = 0; order.push(v); } counts[v]++; });
+  var f = fdef(key);
+  return '<div class="bat">' + order.map(function (v) {
+    var col = !v ? '#c4c4c4' : key === 'stage' ? stageColor(v) : labColor(f, v);
+    return '<span title="' + esc((v || 'Empty') + ': ' + counts[v]) + '" style="width:' + (counts[v] / items.length * 100) + '%;background:' + esc(col) + '"></span>';
+  }).join('') + '</div>';
+}
+function renderTable(list) {
+  var cols = tableCols(), k = S.sort.key, d = S.sort.dir, closed = closedGroups();
+  list = list.slice().sort(function (a, b) { return String(a[k] || '').localeCompare(String(b[k] || ''), undefined, {numeric:true}) * d; });
+  var colw = function (f) { return f.type === 'person' ? 80 : (f.key === 'stage' || f.type === 'dropdown') ? 150 : f.type === 'date' ? 130 : f.type === 'number' ? 110 : f.key === 'updated_at' ? 140 : 190; };
+  var cg = '<colgroup><col style="width:300px">' + cols.map(function (f) { return '<col style="width:' + colw(f) + 'px">'; }).join('') + '</colgroup>';
+  var head = '<tr><th data-sort="company">Lead' + (k === 'company' ? (d > 0 ? ' ▲' : ' ▼') : '') + '</th>' + cols.map(function (f) { return '<th data-sort="' + esc(f.key) + '">' + esc(f.label) + (k === f.key ? (d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr>';
+  $('table').innerHTML = S.stages.map(function (s) {
+    var items = list.filter(function (l) { return l.stage === s.name; });
+    var sum = items.reduce(function (a, l) { return a + (Number(l.value) || 0); }, 0);
+    var rows = items.map(function (l) {
+      return '<tr data-id="' + esc(l.id) + '"><td class="item"><div class="cv"><span class="nm" data-k="company">' + esc(l.company || '(no company)') + '</span>' + (S.proposals[l.id] ? '<span class="chip prop" title="' + esc(S.proposals[l.id].text) + '">→ ' + esc(S.proposals[l.id].to) + '</span>' : '') + '<span class="open">Open</span></div></td>' + cols.map(function (f) { return cellHtml(f, l); }).join('') + '</tr>';
+    }).join('');
+    var add = '<tr class="add"><td><input data-add="' + esc(s.name) + '" placeholder="+ Add lead"></td>' + cols.map(function () { return '<td></td>'; }).join('') + '</tr>';
+    var foot = items.length ? '<tr class="sum"><td></td>' + cols.map(function (f) {
+      if (f.key === 'stage' || f.type === 'dropdown') return '<td class="s">' + battery(items, f.key) + '</td>';
+      if (f.type === 'number') { var t = items.reduce(function (a, l) { return a + (Number(l[f.key]) || 0); }, 0); return '<td class="s">' + (t ? '<b>' + t.toLocaleString() + '</b> sum' : '') + '</td>'; }
+      return '<td class="s"></td>';
+    }).join('') + '</tr>' : '';
+    return '<div class="grp' + (closed[s.name] ? ' closed' : '') + '" style="--gc:' + esc(s.color) + '"><div class="ghead" data-g="' + esc(s.name) + '" style="color:' + esc(s.color) + '"><span class="car">▼</span>' + esc(s.name) + ' <small>' + items.length + ' lead' + (items.length === 1 ? '' : 's') + (sum ? ' · AUD ' + sum.toLocaleString() : '') + '</small></div>' +
+      '<table class="mt">' + cg + '<thead>' + head + '</thead><tbody>' + rows + add + foot + '</tbody></table></div>';
+  }).join('');
+}
+function closePick() { var p = document.querySelector('.pick'); if (p) p.remove(); }
+function showPick(td, html, onPick) {
+  closePick();
+  var r = td.getBoundingClientRect(), p = document.createElement('div');
+  p.className = 'pick'; p.innerHTML = html; document.body.appendChild(p);
+  p.style.left = Math.max(8, Math.min(r.left + r.width / 2 - p.offsetWidth / 2, innerWidth - p.offsetWidth - 8)) + 'px';
+  p.style.top = (r.bottom + p.offsetHeight + 8 > innerHeight ? Math.max(8, r.top - p.offsetHeight - 4) : r.bottom + 4) + 'px';
+  p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; closePick(); onPick(b.dataset.v); });
+}
+function saveCell(id, key, val) {
+  var lead = S.leads.filter(function (l) { return l.id === id; })[0];
+  if (!lead || String(lead[key] || '') === String(val)) { render(); return; }
+  var prev = lead[key]; lead[key] = val;
+  if (key === 'stage') delete S.proposals[id];
+  render();
+  var p = key === 'stage' ? call('boardMoveLead', id, val) : call('boardUpdateLead', id, (function () { var o = {}; o[key] = val; return o; })());
+  p.then(function (l) { updateLocal(l); render(); toast(key === 'stage' ? 'Moved to ' + val : 'Saved'); }).catch(function () { lead[key] = prev; render(); });
+}
+function editCell(td) {
+  var tr = td.closest('tr'), id = tr.dataset.id, key = td.dataset.k, f = key === 'company' ? fdef('company') : fdef(key);
+  var lead = S.leads.filter(function (l) { return l.id === id; })[0]; if (!lead) return;
+  var v = lead[key] == null ? '' : String(lead[key]);
+  if (key === 'stage') return showPick(td, S.stages.map(function (s) { return '<button data-v="' + esc(s.name) + '" style="background:' + esc(s.color) + '">' + esc(s.name) + '</button>'; }).join(''), function (nv) { saveCell(id, key, nv); });
+  if (f.type === 'dropdown') return showPick(td, (f.options || []).map(function (o) { return '<button data-v="' + esc(o) + '" style="background:' + esc(labColor(f, o)) + '">' + esc(o) + '</button>'; }).join('') + '<button class="clear" data-v="">Clear</button>', function (nv) { saveCell(id, key, nv); });
+  if (f.type === 'person') return showPick(td, S.users.map(function (u) { return '<button class="pu" data-v="' + esc(u.email) + '"><span class="av">' + esc(initials(u.email)) + '</span>' + esc(u.name) + '</button>'; }).join('') + '<button class="clear" data-v="">Unassign</button>', function (nv) { saveCell(id, key, nv); });
+  var cell = key === 'company' ? td.closest('td') : td;
+  var type = f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text';
+  cell.innerHTML = '<input type="' + type + '" value="' + esc(v) + '">';
+  var inp = cell.querySelector('input'), done = false;
+  inp.focus(); if (inp.select && type === 'text') inp.select();
+  function finish(save) { if (done) return; done = true; if (save) saveCell(id, key, inp.value.trim()); else render(); }
+  inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); });
+  inp.addEventListener('blur', function () { finish(true); });
+}
+(function bindTable() {
+  var t = $('table');
+  t.addEventListener('click', function (e) {
+    var g = e.target.closest('.ghead');
+    if (g) { var c = closedGroups(); c[g.dataset.g] = !c[g.dataset.g]; try { localStorage.setItem('upx-crm-closed', JSON.stringify(c)); } catch (x) {} g.parentNode.classList.toggle('closed'); return; }
+    var th = e.target.closest('th[data-sort]');
+    if (th) { var key = th.dataset.sort; S.sort = { key:key, dir: S.sort.key === key ? -S.sort.dir : 1 }; render(); return; }
+    if (e.target.closest('.open')) { openLead(e.target.closest('tr').dataset.id); return; }
+    if (e.target.closest('input')) return;
+    var nm = e.target.closest('.nm'); if (nm) { editCell(nm); return; }
+    var td = e.target.closest('td[data-k]'); if (td && td.closest('tr[data-id]')) editCell(td);
+  });
+  t.addEventListener('keydown', function (e) {
+    var inp = e.target.closest('input[data-add]');
+    if (!inp || e.key !== 'Enter' || !inp.value.trim()) return;
+    var name = inp.value.trim(), stage = inp.dataset.add; inp.disabled = true;
+    call('boardCreateLead', { company:name, stage:stage, owner: S.me ? S.me.email : '' }).then(function (l) { if (l.duplicate) { inp.disabled = false; toast('Already in the CRM: ' + l.existing_company, true); return; } S.leads.push(l); render(); toast('Lead added'); var n = document.querySelector('input[data-add="' + stage.replace(/"/g, '\\"') + '"]'); if (n) n.focus(); })
+      .catch(function () { inp.disabled = false; });
+  });
+  document.addEventListener('mousedown', function (e) { if (!e.target.closest('.pick')) closePick(); });
+  addEventListener('scroll', closePick, true);
+})();
+
+function inputFor(f, v) {
+  var name = 'f_' + f.key, dis = f.readonly ? ' disabled' : '';
+  if (f.type === 'stage') return '<select name="' + name + '">' + S.stages.map(function (s) { return '<option' + (s.name === v ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>';
+  if (f.type === 'person') return '<select name="' + name + '"><option value=""></option>' + S.users.map(function (u) { return '<option value="' + esc(u.email) + '"' + (u.email === v ? ' selected' : '') + '>' + esc(u.name) + '</option>'; }).join('') + '</select>';
+  if (f.type === 'dropdown') { var opts = f.options.slice(); if (v && opts.indexOf(v) < 0) opts.push(v); return '<select name="' + name + '"><option value=""></option>' + opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; }
+  if (f.type === 'longtext') return '<textarea name="' + name + '" rows="3"' + dis + '>' + esc(v) + '</textarea>';
+  var type = f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : f.type === 'url' ? 'url' : 'text';
+  return '<input type="' + type + '" name="' + name + '" value="' + esc(v) + '"' + dis + '>';
+}
+
+function formHtml(lead) {
+  var editable = fieldDefs().filter(function (f) { return !f.readonly; });
+  return '<div class="grid" id="leadForm">' + editable.map(function (f) {
+    return '<label class="' + (f.type === 'longtext' ? 'wide' : '') + '">' + esc(f.label) + inputFor(f, lead[f.key] || '') + '</label>';
+  }).join('') + '</div>';
+}
+
+function readForm() {
+  var out = {};
+  document.querySelectorAll('#leadForm [name^="f_"]').forEach(function (el) { out[el.name.slice(2)] = el.value; });
+  return out;
+}
+
+function openNew() {
+  S.current = null;
+  $('dTitle').textContent = 'New lead';
+  $('dArchive').style.display = 'none';
+  var blank = { stage: S.stages[0] && S.stages[0].name, owner: S.me.email };
+  $('dBody').innerHTML = formHtml(blank);
+  $('drawer').classList.add('open');
+}
+
+function openLead(id) {
+  S.current = id;
+  $('dArchive').style.display = '';
+  var lead = S.leads.filter(function (l) { return l.id === id; })[0] || {};
+  $('dTitle').textContent = lead.company || lead.contact_name || 'Lead';
+  $('dBody').innerHTML = formHtml(lead) + '<div id="dExtra" class="muted" style="margin-top:16px">Loading history...</div>';
+  $('drawer').classList.add('open');
+  call('boardGetLead', id).then(renderExtra);
+}
+
+function renderExtra(full) {
+  if (!full || full.lead.id !== S.current) return;
+  var j = full.journey, total = j.reduce(function (a, s) { return a + Math.max(s.days, 0.3); }, 0);
+  var p = S.proposals[full.lead.id];
+  var html = '';
+  if (p) html += '<div class="chip prop" style="display:block;padding:8px;margin-bottom:10px">An agent suggests moving this lead to <b>' + esc(p.to) + '</b>' + (p.text ? ': ' + esc(p.text) : '') + ' <button id="acceptProp" style="margin-left:6px">Move now</button></div>';
+  html += '<h3>Lead journey</h3><div class="journey">' + j.map(function (s) {
+    return '<div style="flex:' + (Math.max(s.days, 0.3) / total) + ';background:' + esc(stageColor(s.stage)) + '" title="' + esc(s.stage + ': ' + s.days + ' days') + '">' + esc(s.stage) + '</div>';
+  }).join('') + '</div><div class="jlist">' + j.map(function (s) { return esc(s.stage) + ' ' + s.days + 'd' + (s.current ? ' (now)' : ''); }).join(' → ') + '</div>';
+  html += '<h3>Log activity</h3><div class="logbox"><select id="logType">' + S.activityTypes.map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select><textarea id="logText" placeholder="What happened?"></textarea><button id="logBtn">Add</button></div>';
+  html += '<h3>Timeline</h3><ul class="tl">' + full.activity.slice().reverse().map(function (a) {
+    var cls = a.type === 'stage_change' ? 'stage' : a.type === 'stage_proposal' ? 'prop' : '';
+    var what = a.type === 'stage_change' ? 'Moved ' + esc(a.from) + ' → <b>' + esc(a.to) + '</b>'
+      : a.type === 'stage_proposal' ? 'Suggested move to <b>' + esc(a.to) + '</b>' + (a.text ? ': ' + esc(a.text) : '')
+      : a.type === 'created' ? 'Created in <b>' + esc(a.to) + '</b>'
+      : '<b>' + esc(a.type) + '</b> ' + esc(a.text);
+    return '<li class="' + cls + '">' + what + '<div class="meta">' + esc(fmtTs(a.ts)) + ' · ' + esc(userName(a.by)) + (a.via && a.via !== 'board' ? ' · ' + esc(a.via) : '') + '</div></li>';
+  }).join('') + '</ul>';
+  html += '<p class="muted" style="font-size:11px">ID ' + esc(full.lead.id) + ' · created ' + esc(fmtTs(full.lead.created_at)) + ' by ' + esc(userName(full.lead.created_by)) + '</p>';
+  $('dExtra').outerHTML = '<div id="dExtra">' + html + '</div>';
+  $('logBtn').onclick = function () {
+    var text = $('logText').value.trim(); if (!text) return;
+    $('logBtn').disabled = true;
+    call('boardLog', S.current, $('logType').value, text).then(function (f) { renderExtra(f); toast('Logged'); }).finally(function () { var b = $('logBtn'); if (b) b.disabled = false; });
+  };
+  if ($('acceptProp')) $('acceptProp').onclick = function () {
+    call('boardMoveLead', full.lead.id, p.to).then(function (l) { updateLocal(l); delete S.proposals[l.id]; render(); openLead(l.id); toast('Moved to ' + p.to); });
+  };
+}
+
+function updateLocal(l) {
+  var i = S.leads.findIndex(function (x) { return x.id === l.id; });
+  if (l.archived === 'yes') { if (i >= 0) S.leads.splice(i, 1); return; }
+  if (i >= 0) S.leads[i] = l; else S.leads.push(l);
+}
+
+function saveLead(allowDup) {
+  var data = readForm();
+  $('dSave').disabled = true;
+  var p = S.current ? call('boardUpdateLead', S.current, data) : call('boardCreateLead', data, !!allowDup);
+  p.then(function (l) {
+    if (l && l.duplicate) {
+      if (confirm('This looks like an existing lead: ' + l.existing_company + ' (' + l.existing_id + '). Create a new one anyway?')) { $('dSave').disabled = false; return saveLead(true); }
+      openLead(l.existing_id); return;
+    }
+    updateLocal(l); render(); toast('Saved');
+    if (!S.current) openLead(l.id); else { $('dTitle').textContent = l.company || l.contact_name; }
+  }).finally(function () { $('dSave').disabled = false; });
+}
+
+/* ---------------- settings ---------------- */
+var M = { tab:'stages', stages:[], fields:[], users:[] };
+function openSettings() { M.stages = JSON.parse(JSON.stringify(S.stages)).map(function (s) { s.oldName = s.name; return s; }); M.fields = JSON.parse(JSON.stringify(S.fields.filter(function (f) { return f.custom; }))); $('overlay').classList.add('open'); showTab('stages'); }
+function showTab(t) {
+  M.tab = t;
+  document.querySelectorAll('.tabs button[data-t]').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
+  if (t === 'stages') renderStages(); else if (t === 'fields') renderFields(); else { $('mBody').innerHTML = 'Loading...'; call('boardListUsers').then(function (u) { M.users = u; renderUsers(); }); }
+}
+function renderStages() {
+  $('mBody').innerHTML = '<p class="muted">The order here is the order of the board columns. Renaming a stage moves its leads along. A stage that still has leads cannot be removed.</p>' +
+    M.stages.map(function (s, i) {
+      return '<div class="srow"><input type="color" value="' + esc(s.color) + '" data-i="' + i + '" data-k="color"><input value="' + esc(s.name) + '" data-i="' + i + '" data-k="name" style="flex:1"><select data-i="' + i + '" data-k="kind">' + ['open','won','lost','nurture'].map(function (k) { return '<option' + (k === s.kind ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select><button data-up="' + i + '">↑</button><button data-down="' + i + '">↓</button><button class="danger" data-del="' + i + '">Remove</button></div>';
+    }).join('') + '<div class="srow"><button id="addStage">+ Add stage</button><span class="spacer"></span><button class="primary" id="saveStages">Save stages</button></div>';
+  bindRows(M.stages, renderStages);
+  $('addStage').onclick = function () { M.stages.push({ name:'New stage', color:'#64748b', kind:'open' }); renderStages(); };
+  $('saveStages').onclick = function () { call('boardSaveStages', M.stages).then(function (st) { S.stages = st; M.stages = st.map(function (s) { s.oldName = s.name; return s; }); render(); renderStages(); toast('Stages saved'); load(); }); };
+}
+function renderFields() {
+  $('mBody').innerHTML = '<p class="muted">Custom columns. A new field adds a column to the Leads tab; turning a field off hides it but keeps its data. Dropdown options are comma-separated.</p>' +
+    M.fields.map(function (f, i) {
+      var isNew = !f.saved && !S.fields.some(function (x) { return x.key === f.key && x.custom; });
+      return '<div class="srow"><input value="' + esc(f.label) + '" data-i="' + i + '" data-k="label" style="width:170px" placeholder="Label">' +
+        '<input value="' + esc(f.key || '') + '" data-i="' + i + '" data-k="key" style="width:130px" placeholder="key"' + (isNew ? '' : ' disabled') + '>' +
+        '<select data-i="' + i + '" data-k="type">' + ['text','longtext','number','date','dropdown','person','url'].map(function (t) { return '<option' + (t === f.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>' +
+        '<input value="' + esc((f.options || []).join ? f.options.join(', ') : f.options) + '" data-i="' + i + '" data-k="options" style="flex:1" placeholder="Options (dropdown)">' +
+        '<label class="muted"><input type="checkbox" data-i="' + i + '" data-k="on_card"' + (f.on_card ? ' checked' : '') + '> card</label>' +
+        '<label class="muted"><input type="checkbox" data-i="' + i + '" data-k="active"' + (f.active !== false ? ' checked' : '') + '> on</label>' +
+        '<button data-up="' + i + '">↑</button><button data-down="' + i + '">↓</button></div>';
+    }).join('') + '<div class="srow"><button id="addField">+ Add field</button><span class="spacer"></span><button class="primary" id="saveFields">Save fields</button></div>';
+  bindRows(M.fields, renderFields);
+  $('addField').onclick = function () { M.fields.push({ label:'New field', key:'', type:'text', options:[], on_card:false, active:true }); renderFields(); };
+  $('saveFields').onclick = function () {
+    var payload = M.fields.map(function (f) { return { key: f.key || slugify(f.label), label: f.label, type: f.type, options: Array.isArray(f.options) ? f.options.join(', ') : f.options, on_card: !!f.on_card, active: f.active !== false }; });
+    call('boardSaveFields', payload).then(function (fl) { S.fields = fl; M.fields = JSON.parse(JSON.stringify(fl.filter(function (f) { return f.custom; }))); render(); renderFields(); toast('Fields saved'); });
+  };
+}
+function slugify(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'f_$1'); }
+function bindRows(arr, rerender) {
+  $('mBody').querySelectorAll('[data-k]').forEach(function (el) {
+    el.addEventListener('change', function () { var o = arr[+el.dataset.i]; o[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; });
+  });
+  $('mBody').querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.up; if (i > 0) { arr.splice(i - 1, 0, arr.splice(i, 1)[0]); rerender(); } }; });
+  $('mBody').querySelectorAll('[data-down]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.down; if (i < arr.length - 1) { arr.splice(i + 1, 0, arr.splice(i, 1)[0]); rerender(); } }; });
+  $('mBody').querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { arr.splice(+b.dataset.del, 1); rerender(); }; });
+}
+function renderUsers() {
+  $('mBody').innerHTML = '<p class="muted">Each person gets one access key. It opens this board and lets their agent use the API. It is shown once; creating a new one replaces the old one, and revoking it closes both the board and the agent for that person.</p>' +
+    '<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Agent name</th><th>Active</th><th>Key</th><th></th></tr></thead><tbody>' +
+    M.users.map(function (u) {
+      return '<tr><td>' + esc(u.name) + '</td><td>' + esc(u.email) + '</td><td>' + esc(u.role) + '</td><td>' + esc(u.agent_name) + '</td><td>' + esc(u.active) + '</td><td>' + (u.has_token ? 'yes' : 'no') + '</td>' +
+        '<td><button data-tok="' + esc(u.email) + '">New key</button> ' + (u.has_token ? '<button class="danger" data-rev="' + esc(u.email) + '">Revoke</button>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table><div id="tokOut"></div>' +
+    '<h3>Add or update a person</h3><div class="srow"><input id="uName" placeholder="Name"><input id="uEmail" placeholder="Google email" style="flex:1"><input id="uAgent" placeholder="Agent name (optional)"><select id="uRole"><option>member</option><option>admin</option></select><button class="primary" id="uSave">Save</button></div>';
+  $('uSave').onclick = function () { call('boardSaveUser', { name:$('uName').value, email:$('uEmail').value, agent_name:$('uAgent').value, role:$('uRole').value }).then(function (u) { M.users = u; renderUsers(); toast('Saved'); load(); }); };
+  $('mBody').querySelectorAll('[data-tok]').forEach(function (b) { b.onclick = function () {
+    if (!confirm('Create a new access key for ' + b.dataset.tok + '? Any old key stops working, for the board and the agent.')) return;
+    call('boardCreateToken', b.dataset.tok).then(function (tok) { call('boardListUsers').then(function (u) { M.users = u; renderUsers(); $('tokOut').innerHTML = '<div class="tokenbox">' + esc(tok) + '</div><p class="muted">Send this privately to ' + esc(b.dataset.tok) + '. It will not be shown again.</p>'; }); });
+  }; });
+  $('mBody').querySelectorAll('[data-rev]').forEach(function (b) { b.onclick = function () { if (confirm('Revoke the access key for ' + b.dataset.rev + '? Their board and agent stop working.')) call('boardRevokeToken', b.dataset.rev).then(function (u) { M.users = u; renderUsers(); toast('Key revoked'); }); }; });
+}
+
+/* ---------------- wiring ---------------- */
+$('vBoard').onclick = function () { S.view = 'board'; $('vBoard').classList.add('on'); $('vTable').classList.remove('on'); render(); };
+$('vTable').onclick = function () { S.view = 'table'; $('vTable').classList.add('on'); $('vBoard').classList.remove('on'); render(); };
+$('q').oninput = render; $('fOwner').onchange = render; $('fDue').onchange = render;
+$('btnNew').onclick = openNew;
+$('btnRefresh').onclick = load;
+$('btnLogout').onclick = function () { try { localStorage.removeItem(KEY_STORE); } catch (e) {} S.key = ''; $('keyInput').value = ''; showLogin(''); };
+$('keyBtn').onclick = submitKey;
+$('keyInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitKey(); });
+$('btnSettings').onclick = openSettings;
+$('dClose').onclick = function () { $('drawer').classList.remove('open'); S.current = null; };
+$('dSave').onclick = function () { saveLead(false); };
+$('dArchive').onclick = function () { if (S.current && confirm('Archive this lead? It disappears from the board but stays in the sheet.')) call('boardArchiveLead', S.current).then(function (l) { updateLocal(l); render(); $('drawer').classList.remove('open'); toast('Archived'); }); };
+$('mClose').onclick = function () { $('overlay').classList.remove('open'); };
+document.querySelectorAll('.tabs button[data-t]').forEach(function (b) { b.onclick = function () { showTab(b.dataset.t); }; });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('drawer').classList.remove('open'); $('overlay').classList.remove('open'); } });
+load();
+</script>
+</body>
+</html>
